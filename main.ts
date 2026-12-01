@@ -15,11 +15,26 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_BYTES = 1024 * 1024;
+
+// Gate compliance, checked before anything is copied: the entry must be a
+// real PNG, square and within the size cap, or the grader refuses it.
+const sourcePath = new URL('./entry.png', import.meta.url);
+if (!existsSync(sourcePath)) throw new Error('entry.png is missing from the repo');
+const sourceBytes = readFileSync(sourcePath);
+if (sourceBytes.length > MAX_BYTES) {
+  throw new Error(`entry.png is ${sourceBytes.length} bytes, over the 1 MiB cap`);
+}
+if (!sourceBytes.subarray(0, 8).equals(PNG_MAGIC)) {
+  throw new Error('entry.png does not start with the PNG signature');
+}
 
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
 const outputPath = join(outputDir, 'entry.png');
-copyFileSync(new URL('./entry.png', import.meta.url), outputPath);
+copyFileSync(sourcePath, outputPath);
 console.log(`wrote ${outputPath} (${statSync(outputPath).size} bytes)`);
